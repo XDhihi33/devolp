@@ -28,6 +28,7 @@ button{margin-top:16px;margin-right:8px;padding:8px 16px}.r{margin-top:20px;font
 <label>Отделка <input name="finish" value="{{.Finish}}"></label>
 <button type="submit" name="action" value="calc">Рассчитать</button>
 <button type="submit" name="action" value="clear">Очистить</button>
+<button type="button" onclick="window.open('/transfer')">Передать на телефон</button>
 </form>
 {{if .Result}}<div class="r">{{.Result}}</div>{{end}}
 <h3>История</h3>
@@ -102,6 +103,7 @@ func main() {
 	http.HandleFunc("/", handler)
 	fmt.Println("Девелопер «Квартал»")
 	fmt.Println("Откройте в браузере: http://localhost:8080")
+	registerTransfer()
 	if err := http.ListenAndServe("localhost:8080", nil); err != nil {
 		fmt.Println(err)
 	}
