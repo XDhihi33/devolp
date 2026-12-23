@@ -8,7 +8,7 @@
 body{font-family:Arial,sans-serif;margin:0;padding:12px;max-width:420px}
 h1{font-size:18px}
 label{display:block;margin-top:8px}
-input,select{width:100%;box-sizing:border-box;padding:8px;font-size:16px}
+input{width:100%;box-sizing:border-box;padding:8px;font-size:16px}
 button{padding:10px 14px;font-size:16px;margin:10px 6px 0 0}
 #msg{margin-top:10px;font-weight:bold}
 #history{padding-left:18px}
@@ -25,32 +25,20 @@ button{padding:10px 14px;font-size:16px;margin:10px 6px 0 0}
 <button id="calc">Рассчитать</button><button id="clear">Очистить</button>
 <div id="msg"></div>
 <ol id="history"></ol>
-<div id="ver">v0.2.0_dev</div>
-<script src="calc.js"></script>
+<div id="ver"></div>
+<p><a href="/journal" target="_blank">Журнал</a></p>
 <script>
-var KEY_H="kvartal_history",KEY_J="kvartal_journal";
-function load(k){try{return JSON.parse(localStorage.getItem(k))||[]}catch(e){return[]}}
-function save(k,v){localStorage.setItem(k,JSON.stringify(v))}
-function now(){var d=new Date(),p=function(n){return String(n).padStart(2,"0")};
-return p(d.getHours())+":"+p(d.getMinutes())+":"+p(d.getSeconds())}
-function render(){var h=load(KEY_H),ol=document.getElementById("history");ol.innerHTML="";
-h.forEach(function(t){var li=document.createElement("li");li.textContent=t;ol.appendChild(li)})}
-function log(level,text){var j=load(KEY_J);j.push(level+" "+now()+" "+text);save(KEY_J,j)}
+function render(s){
+document.getElementById("ver").textContent=s.version;
+document.getElementById("msg").textContent=s.message;
+var ol=document.getElementById("history");ol.innerHTML="";
+s.history.forEach(function(t){var li=document.createElement("li");li.textContent=t;ol.appendChild(li)})}
+function post(url,data){
+return fetch(url,{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded"},body:new URLSearchParams(data)}).then(function(r){return r.json()}).then(render)}
 document.getElementById("calc").onclick=function(){
-var emp=document.getElementById("emp").value.trim();
-var lot=document.getElementById("lot").value.trim();
-var area=document.getElementById("area").value.trim();
-var fin=document.getElementById("fin").value.trim().toLowerCase();
-var msg=document.getElementById("msg");
-var cost=calculate(lot,area,fin);
-if(cost===null){msg.textContent="Ввод не принят";log("[ERROR]","Ввод не принят");return}
-var phrase="Стоимость лота: "+cost;msg.textContent=phrase;
-var h=load(KEY_H);
-h.push(now()+" "+(emp||"—")+" "+lot+", "+area+", "+fin+" — "+phrase);
-save(KEY_H,h);log("[INFO]",lot+", "+area+", "+fin);render()};
-document.getElementById("clear").onclick=function(){save(KEY_H,[]);render();
-document.getElementById("msg").textContent="История пуста"};
-render();
+post("/api/calc",{emp:document.getElementById("emp").value,lot:document.getElementById("lot").value,area:document.getElementById("area").value,fin:document.getElementById("fin").value})};
+document.getElementById("clear").onclick=function(){post("/api/clear",{})};
+fetch("/api/state").then(function(r){return r.json()}).then(render);
 </script>
 </body>
 </html>
