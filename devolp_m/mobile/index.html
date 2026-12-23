@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Девелопер «Квартал»</title>
+<style>
+body{font-family:Arial,sans-serif;margin:0;padding:12px;max-width:420px}
+h1{font-size:18px}
+label{display:block;margin-top:8px}
+input,select{width:100%;box-sizing:border-box;padding:8px;font-size:16px}
+button{padding:10px 14px;font-size:16px;margin:10px 6px 0 0}
+#msg{margin-top:10px;font-weight:bold}
+#history{padding-left:18px}
+#ver{margin-top:14px;color:#555;font-size:14px}
+</style>
+</head>
+<body>
+<h1>Девелопер «Квартал»</h1>
+<label>Сотрудник<input id="emp" type="text"></label>
+<label>Лот<input id="lot" type="text" inputmode="numeric"></label>
+<label>Площадь<input id="area" type="text" inputmode="decimal"></label>
+<label>Отделка<input id="fin" type="text" list="fins"></label>
+<datalist id="fins"><option value="черновая"><option value="чистовая"></datalist>
+<button id="calc">Рассчитать</button><button id="clear">Очистить</button>
+<div id="msg"></div>
+<ol id="history"></ol>
+<div id="ver">v0.2.0_dev</div>
+<script src="calc.js"></script>
+<script>
+var KEY_H="kvartal_history",KEY_J="kvartal_journal";
+function load(k){try{return JSON.parse(localStorage.getItem(k))||[]}catch(e){return[]}}
+function save(k,v){localStorage.setItem(k,JSON.stringify(v))}
+function now(){var d=new Date(),p=function(n){return String(n).padStart(2,"0")};
+return p(d.getHours())+":"+p(d.getMinutes())+":"+p(d.getSeconds())}
+function render(){var h=load(KEY_H),ol=document.getElementById("history");ol.innerHTML="";
+h.forEach(function(t){var li=document.createElement("li");li.textContent=t;ol.appendChild(li)})}
+function log(level,text){var j=load(KEY_J);j.push(level+" "+now()+" "+text);save(KEY_J,j)}
+document.getElementById("calc").onclick=function(){
+var emp=document.getElementById("emp").value.trim();
+var lot=document.getElementById("lot").value.trim();
+var area=document.getElementById("area").value.trim();
+var fin=document.getElementById("fin").value.trim().toLowerCase();
+var msg=document.getElementById("msg");
+var cost=calculate(lot,area,fin);
+if(cost===null){msg.textContent="Ввод не принят";log("[ERROR]","Ввод не принят");return}
+var phrase="Стоимость лота: "+cost;msg.textContent=phrase;
+var h=load(KEY_H);
+h.push(now()+" "+(emp||"—")+" "+lot+", "+area+", "+fin+" — "+phrase);
+save(KEY_H,h);log("[INFO]",lot+", "+area+", "+fin);render()};
+document.getElementById("clear").onclick=function(){save(KEY_H,[]);render();
+document.getElementById("msg").textContent="История пуста"};
+render();
+</script>
+</body>
+</html>
