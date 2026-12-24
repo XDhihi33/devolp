@@ -1,0 +1,12 @@
+Что делать: HTTPS-адрес для телефонной программы
+Проще всего временный туннель Cloudflare: аккаунт не нужен, он выдаёт адрес вида https://….trycloudflare.com.
+
+Скачайте cloudflared для Windows (cloudflared-windows-amd64.exe со страницы releases на GitHub) или установите через winget install Cloudflare.cloudflared.
+
+Запустите телефонную программу: go run . в папке mobile (порт 8081).
+
+В третьем окне PowerShell выполните cloudflared tunnel --url http://localhost:8081. Он напечатает адрес https://….trycloudflare.com.
+
+Откройте этот адрес в Safari на iPhone и разрешите камеру, когда спросит. Затем нажмите «Принять с компьютера».
+
+Через туннель идёт только загрузка страницы. Данные между компьютером и телефоном по-прежнему передаются QR-кодами с экрана.
