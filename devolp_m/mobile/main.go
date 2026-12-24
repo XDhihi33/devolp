@@ -105,7 +105,7 @@ func handleReceive(w http.ResponseWriter, r *http.Request) {
 	}
 	os.WriteFile(historyFile, []byte(h), 0644)
 	os.WriteFile(journalFile, []byte(j), 0644)
-	writeState(w, "Приём завершён")
+	writeState(w, "Приём закончен")
 }
 
 func main() {
@@ -119,6 +119,13 @@ func main() {
 	http.HandleFunc("/api/calc", handleCalc)
 	http.HandleFunc("/api/clear", handleClear)
 	http.HandleFunc("/api/receive", handleReceive)
+	http.HandleFunc("/icon.png", func(w http.ResponseWriter, r *http.Request) {
+		http.ServeFile(w, r, "icon.png")
+	})
+	http.HandleFunc("/manifest.json", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json; charset=utf-8")
+		w.Write([]byte(`{"name":"Девелопер «Квартал»","short_name":"Квартал","start_url":"/","display":"standalone","icons":[{"src":"/icon.png","sizes":"512x512","type":"image/png"}]}`))
+	})
 	http.HandleFunc("/jsQR.js", func(w http.ResponseWriter, r *http.Request) {
 		http.ServeFile(w, r, "jsQR.js")
 	})

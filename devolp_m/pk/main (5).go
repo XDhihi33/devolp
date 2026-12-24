@@ -13,8 +13,8 @@ type page struct {
 	History                             []string
 }
 
-var tpl = template.Must(template.New("p").Parse(`<!DOCTYPE html>
-<html lang="ru"><head><meta charset="utf-8"><title>Девелопер «Квартал»</title>
+var tpl = template.Must(template.New("p").Parse(`<!DOCTYPE html><img src="/icon.png" width="56" height="56" alt="Девелопер «Квартал»">
+<html lang="ru"><head><link rel="icon" href="/icon.png"><meta charset="utf-8"><title>Девелопер «Квартал»</title>
 <style>body{font-family:sans-serif;max-width:520px;margin:40px auto}
 label{display:block;margin-top:12px}input{width:100%;padding:6px;box-sizing:border-box}
 button{margin-top:16px;margin-right:8px;padding:8px 16px}.r{margin-top:20px;font-size:1.2em}
@@ -100,6 +100,9 @@ func handler(w http.ResponseWriter, r *http.Request) {
 
 func main() {
 	initCalc()
+	http.HandleFunc("/icon.png", func(w http.ResponseWriter, r *http.Request) {
+		http.ServeFile(w, r, "icon.png")
+	})
 	http.HandleFunc("/", handler)
 	fmt.Println("Девелопер «Квартал»")
 	fmt.Println("Откройте в браузере: http://localhost:8080")
