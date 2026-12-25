@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+    <html lang="ru">
+    <head>
+        <meta charset="utf-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <title>Девелопер «Квартал»</title>
+        <link rel="icon" href="/icon.png">
+        <link rel="apple-touch-icon" href="/icon.png">
+        <link rel="manifest" href="/manifest.json">
+        <meta name="theme-color" content="#1f4e79">
+        <style>
+            body{font-family:Arial,sans-serif;margin:0;padding:12px;max-width:420px}
+            h1{font-size:18px}
+            label{display:block;margin-top:8px}
+            input{width:100%;box-sizing:border-box;padding:8px;font-size:16px}
+            button{padding:10px 14px;font-size:16px;margin:10px 6px 0 0}
+            #msg{margin-top:10px;font-weight:bold}
+            #history{padding-left:18px}
+            #ver{margin-top:14px;color:#555;font-size:14px}
+        </style>
+    </head>
+    <body>
+    <div style="display:flex;align-items:center;gap:10px"><img src="/icon.png" alt="Девелопер «Квартал»" width="56" height="56"><h1>Девелопер «Квартал»</h1></div>
+    <p id="about">Девелоперу нужна стоимость лота: номер, площадь и отделка, черновая или чистовая</p>
+    <label>Сотрудник<input id="emp" type="text"></label>
+    <label>Лот<input id="lot" type="text" inputmode="numeric"></label>
+    <label>Площадь<input id="area" type="text" inputmode="decimal"></label>
+    <label>Отделка<input id="fin" type="text" list="fins"></label>
+    <datalist id="fins"><option value="черновая"><option value="чистовая"></datalist>
+    <button id="calc">Рассчитать</button><button id="clear">Очистить</button>
+    <button id="recv" type="button">Принять с компьютера</button>
+    <div id="msg"></div>
+    <video id="video" playsinline muted style="width:100%;display:none"></video>
+    <canvas id="cv" style="display:none"></canvas>
+    <div id="status"></div>
+    <ol id="history"></ol>
+    <div id="ver"></div>
+    <p><a href="/journal" target="_blank">Журнал</a></p>
+    <script src="/jsQR.js"></script>
+    <script>
+        function render(s){
+            document.getElementById("ver").textContent=s.version;
+            document.getElementById("msg").textContent=s.message;
+            var ol=document.getElementById("history");ol.innerHTML="";
+            s.history.forEach(function(t){var li=document.createElement("li");li.textContent=t;ol.appendChild(li)})}
+        function post(url,data){
+            return fetch(url,{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded"},body:new URLSearchParams(data)}).then(function(r){return r.json()}).then(render)}
+        document.getElementById("calc").onclick=function(){
+            post("/api/calc",{emp:document.getElementById("emp").value,lot:document.getElementById("lot").value,area:document.getElementById("area").value,fin:document.getElementById("fin").value})};
+        document.getElementById("clear").onclick=function(){post("/api/clear",{})};
+
+        var st=null,detector=null;
+        function setStatus(t){document.getElementById("status").textContent=t}
+        function stopCamera(){
+            if(!st)return;clearInterval(st.timer);
+            st.stream.getTracks().forEach(function(t){t.stop()});
+            document.getElementById("video").style.display="none";st=null}
+        document.getElementById("recv").onclick=function(){
+            if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){setStatus("Камера недоступна");return}
+            if(st)stopCamera();
+            navigator.mediaDevices.getUserMedia({video:{facingMode:"environment"}}).then(function(stream){
+                var v=document.getElementById("video");v.srcObject=stream;v.style.display="block";v.play();
+                st={total:-1,pieces:{},ended:false,stream:stream,busy:false};
+                detector=("BarcodeDetector" in window)?new BarcodeDetector({formats:["qr_code"]}):null;
+                setStatus("Ждём начало");
+                st.timer=setInterval(scan,200);
+            }).catch(function(){setStatus("Камера недоступна")})};
+        function readCode(){
+            var v=document.getElementById("video");
+            if(detector){return detector.detect(v).then(function(r){return r.length?r[0].rawValue:null}).catch(function(){return null})}
+            if(typeof jsQR==="function"&&v.videoWidth>0){
+                var c=document.getElementById("cv");c.width=v.videoWidth;c.height=v.videoHeight;
+                var x=c.getContext("2d");x.drawImage(v,0,0,c.width,c.height);
+                var d=x.getImageData(0,0,c.width,c.height);
+                var res=jsQR(d.data,c.width,c.height);
+                return Promise.resolve(res?res.data:null)}
+            return Promise.resolve(null)}
+        function scan(){
+            var s=st;if(!s||s.busy)return;s.busy=true;
+            readCode().then(function(code){s.busy=false;if(code&&st===s)handle(s,code)})}
+        function missing(s){for(var i=1;i<=s.total;i++){if(!s.pieces[i])return i}return 0}
+        function handle(s,code){
+            var p=code.split("|");if(p[0]!=="KV")return;
+            if(p[1]==="BEGIN"){var n=parseInt(p[2],10);if(s.total!==n){s.total=n;s.pieces={};s.ended=false}}
+            else if(s.total<0){return}
+            else if(p[1]==="PART"){var i=parseInt(p[2],10);
+                if(i>=1&&i<=s.total){s.pieces[i]={kind:p[4],text:p.slice(5).join("|")}}}
+            else if(p[1]==="END"){s.ended=true}
+            update(s)}
+        function update(s){
+            if(s.total<0){return}
+            var m=missing(s);
+            if(m>0){setStatus("Ждём кусок "+m)}
+            else if(!s.ended){setStatus("Ждём конец")}
+            else{finish(s)}}
+        function finish(s){
+            var h=[],j=[];
+            for(var i=1;i<=s.total;i++){var q=s.pieces[i];if(q.kind==="H")h.push(q.text);else j.push(q.text)}
+            stopCamera();
+            post("/api/receive",{history:h.join("\n"),journal:j.join("\n")});
+            setStatus("Приём закончен")}
+        fetch("/api/state").then(function(r){return r.json()}).then(render);
+    </script>
+    </body>
+    </html>
